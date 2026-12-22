@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "315952646549",
+    "project_id": "korahogar-81f2b",
+    "storage_bucket": "korahogar-81f2b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:315952646549:android:9f71df6456ec4ee44ece9c",
+        "android_client_info": {
+          "package_name": "com.kora.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCAzv1Gc3TTMvEbJYjOI1WK7bELA2LDQDM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

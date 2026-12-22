@@ -1,0 +1,42 @@
+name: kora_app
+description: "Kora - Presupuesto anual, control de gastos y metas de ahorro del hogar."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # Firebase (Plan Spark $0)
+  firebase_core: ^3.6.0
+  cloud_firestore: ^5.4.4
+  firebase_auth: ^5.3.1
+
+  # Estado y Persistencia Local
+  provider: ^6.1.2
+  shared_preferences: ^2.3.2
+
+  # UI, Gráficos y Formato COP
+  fl_chart: ^0.69.0
+  intl: ^0.19.0
+  google_fonts: ^6.2.1
+
+  # Exportación CSV y Utilidades
+  path_provider: ^2.1.4
+  share_plus: ^10.0.2
+  uuid: ^4.5.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/kora_icon.png

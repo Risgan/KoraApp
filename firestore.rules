@@ -1,0 +1,162 @@
+rules_version = '2';
+
+// ============================================================================
+// Kora — Reglas de Seguridad de Cloud Firestore (Plan Spark 100% Gratis)
+// Hogar único: households/kora_hogar (John Rueda & Laura Celemín)
+// Autenticación: Firebase Auth Anónimo (silencioso desde la app Android)
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------------
+    // Funciones auxiliares
+    // ------------------------------------------------------------------------
+
+    // Verifica que la petición provenga de una sesión autenticada (Auth Anónimo)
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Verifica que el identificador de miembro sea uno de los 2 perfiles del hogar
+    function isValidMember(memberId) {
+      return memberId in ['john_rueda', 'laura_celemin'];
+    }
+
+    // Verifica que un monto en COP sea un entero positivo válido
+    function isPositiveAmount(val) {
+      return val is int && val > 0;
+    }
+
+    // Verifica que un monto en COP sea cero o positivo
+    function isNonNegativeAmount(val) {
+      return val is int && val >= 0;
+    }
+
+    // Verifica mes válido (1..12)
+    function isValidMonth(m) {
+      return m is int && m >= 1 && m <= 12;
+    }
+
+    // Verifica año razonable (2020..2100)
+    function isValidYear(y) {
+      return y is int && y >= 2020 && y <= 2100;
+    }
+
+    // ------------------------------------------------------------------------
+    // Acceso exclusivo al documento del hogar: households/kora_hogar
+    // (Nota de endurecimiento opcional: si en el futuro deseas restringir solo
+    // a los 2 UIDs anónimos de tus Samsung A35, puedes guardar un array
+    // `allowedUids` en households/kora_hogar y validarlo en isSignedIn().)
+    // ------------------------------------------------------------------------
+    match /households/kora_hogar {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+        && request.resource.data.name is string
+        && request.resource.data.currency is string
+        && request.resource.data.members is list;
+      allow delete: if false; // Protege el hogar contra borrado accidental
+
+      // 1. Categorías y diccionario de palabras clave del chat
+      match /categories/{categoryId} {
+        allow read: if isSignedIn();
+        allow create, update: if isSignedIn()
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.keywords is list;
+        allow delete: if isSignedIn();
+      }
+
+      // 2. Planes anuales (ej. annualPlans/2026)
+      match /annualPlans/{yearId} {
+        allow read: if isSignedIn();
+        allow create, update: if isSignedIn()
+          && isValidYear(request.resource.data.year)
+          && isNonNegativeAmount(request.resource.data.estimatedMonthlyIncome)
+          && request.resource.data.categoryBudgets is map;
+        allow delete: if isSignedIn();
+      }
+
+      // 3. Pagos mensuales fijos (plantilla recurrente)
+      match /fixedPayments/{fixedId} {
+        allow read: if isSignedIn();
+        allow create, update: if isSignedIn()
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && isPositiveAmount(request.resource.data.estimatedAmount)
+          && request.resource.data.dueDay is int
+          && request.resource.data.dueDay >= 1
+          && request.resource.data.dueDay <= 31;
+        allow delete: if isSignedIn();
+      }
+
+      // 4. Checklist mensual de pagos fijos (docId: {year}_{MM}_{fixedId})
+      match /fixedPaymentStatuses/{statusId} {
+        allow read: if isSignedIn();
+        allow create, update: if isSignedIn()
+          && request.resource.data.fixedPaymentId is string
+          && isValidYear(request.resource.data.year)
+          && isValidMonth(request.resource.data.month)
+          && request.resource.data.paid is bool
+          && isNonNegativeAmount(request.resource.data.actualAmount)
+          && (request.resource.data.paidBy == null || isValidMember(request.resource.data.paidBy));
+        allow delete: if isSignedIn();
+      }
+
+      // 5. Compras planificadas de 1 sola vez
+      match /oneTimePurchases/{itemId} {
+        allow read: if isSignedIn();
+        allow create, update: if isSignedIn()
+          && isValidYear(request.resource.data.year)
+          && isValidMonth(request.resource.data.month)
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && isPositiveAmount(request.resource.data.estimatedAmount)
+          && request.resource.data.status in ['PENDING', 'EXECUTED'];
+        allow delete: if isSignedIn();
+      }
+
+      // 6. Metas de ahorro (alcancías) y sus aportes
+      match /savingsGoals/{goalId} {
+        allow read: if isSignedIn();
+        allow create, update: if isSignedIn()
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && isPositiveAmount(request.resource.data.targetAmount)
+          && isNonNegativeAmount(request.resource.data.currentAmount);
+        allow delete: if isSignedIn();
+
+        // Subcolección de aportes a una meta
+        match /contributions/{contribId} {
+          allow read: if isSignedIn();
+          allow create, update: if isSignedIn()
+            && isPositiveAmount(request.resource.data.amount)
+            && isValidMember(request.resource.data.recordedBy);
+          allow delete: if isSignedIn();
+        }
+      }
+
+      // 7. Movimientos / Transacciones del hogar
+      match /transactions/{txId} {
+        allow read: if isSignedIn();
+        allow create, update: if isSignedIn()
+          && request.resource.data.type in [
+            'EXPENSE', 'INCOME', 'FIXED_PAYMENT', 'ONE_TIME_PURCHASE', 'SAVINGS'
+          ]
+          && isPositiveAmount(request.resource.data.amount)
+          && isValidYear(request.resource.data.year)
+          && isValidMonth(request.resource.data.month)
+          && request.resource.data.day is int
+          && request.resource.data.day >= 1
+          && request.resource.data.day <= 31
+          && isValidMember(request.resource.data.recordedBy);
+        allow delete: if isSignedIn();
+      }
+    }
+
+    // Denegar cualquier lectura o escritura fuera de households/kora_hogar
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
